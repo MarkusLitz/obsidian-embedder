@@ -42,6 +42,7 @@ export class UploadModal extends Modal {
     private fileInputEl: HTMLInputElement | null = null;
     private fileInfoEl: HTMLElement | null = null;
     private sizeOptionsEl: HTMLElement | null = null;
+    private toggleSectionEl: HTMLElement | null = null;
     private progressEl: HTMLElement | null = null;
     private reconnectBtn: HTMLButtonElement | null = null;
     private uploadBtn: HTMLButtonElement | null = null;
@@ -116,13 +117,15 @@ export class UploadModal extends Modal {
     private createFileSection(container: HTMLElement) {
         const section = container.createDiv({ cls: 'drive-embedder-section' });
 
-        // Hidden file input with multiple enabled
+        // Hidden file input with multiple enabled (no accept restriction so any file type can be picked)
         this.fileInputEl = section.createEl('input', {
             type: 'file',
             cls: 'drive-embedder-file-input'
         });
         this.fileInputEl.multiple = true;
-        this.fileInputEl.accept = SUPPORTED_EXTENSIONS.join(',');
+        if (SUPPORTED_EXTENSIONS.length > 0) {
+            this.fileInputEl.accept = SUPPORTED_EXTENSIONS.join(',');
+        }
         this.fileInputEl.addEventListener('change', (e) => this.handleFileSelect(e));
 
         // Drop zone
@@ -177,10 +180,6 @@ export class UploadModal extends Modal {
 
         for (const file of files) {
             const fileInfo = getFileTypeInfo(file.name, file.type);
-            if (!fileInfo) {
-                new Notice(`unsupported file type: ${file.name}`);
-                continue;
-            }
 
             // Avoid adding exact duplicate in the current queue
             const fileKey = `${file.name}::${file.size}::${file.lastModified}`;
@@ -313,31 +312,38 @@ export class UploadModal extends Modal {
 
             const actionsGroup = fileHeader.createDiv({ cls: 'drive-queue-actions-group' });
 
-            // Per-file size preset dropdown
-            const presets = getSizePresets(item.category);
-            const sizeSelect = actionsGroup.createEl('select', {
-                cls: 'drive-queue-size-select',
-                attr: { 'aria-label': `Embed size for ${item.file.name}` }
-            });
-            sizeSelect.disabled = this.isUploading;
-
-            for (const preset of presets) {
-                const opt = sizeSelect.createEl('option', {
-                    value: preset.id,
-                    text: `${preset.icon} ${preset.label} (${preset.width})`
+            // Per-file size preset dropdown (or Smart Chip badge for generic attachments)
+            if (item.category === 'attachment') {
+                actionsGroup.createSpan({
+                    cls: 'drive-queue-chip-badge',
+                    text: '🔗 Smart chip'
                 });
-                if (preset.id === item.selectedSize.id) {
-                    opt.selected = true;
-                }
-            }
+            } else {
+                const presets = getSizePresets(item.category);
+                const sizeSelect = actionsGroup.createEl('select', {
+                    cls: 'drive-queue-size-select',
+                    attr: { 'aria-label': `Embed size for ${item.file.name}` }
+                });
+                sizeSelect.disabled = this.isUploading;
 
-            sizeSelect.addEventListener('change', () => {
-                const chosen = presets.find(p => p.id === sizeSelect.value);
-                if (chosen) {
-                    item.selectedSize = chosen;
-                    this.updateSizeOptions();
+                for (const preset of presets) {
+                    const opt = sizeSelect.createEl('option', {
+                        value: preset.id,
+                        text: `${preset.icon} ${preset.label} (${preset.width})`
+                    });
+                    if (preset.id === item.selectedSize.id) {
+                        opt.selected = true;
+                    }
                 }
-            });
+
+                sizeSelect.addEventListener('change', () => {
+                    const chosen = presets.find(p => p.id === sizeSelect.value);
+                    if (chosen) {
+                        item.selectedSize = chosen;
+                        this.updateSizeOptions();
+                    }
+                });
+            }
 
             // Status indicator or remove button
             if (item.status === 'uploading') {
@@ -377,28 +383,38 @@ export class UploadModal extends Modal {
 
         this.sizeOptionsEl.empty();
 
-        if (this.queuedItems.length === 0) {
+        const embeddableItems = this.queuedItems.filter(item => item.category !== 'attachment');
+
+        if (this.toggleSectionEl) {
+            if (this.queuedItems.length > 0 && embeddableItems.length === 0) {
+                this.toggleSectionEl.addClass('hidden');
+            } else {
+                this.toggleSectionEl.removeClass('hidden');
+            }
+        }
+
+        if (embeddableItems.length === 0) {
             this.sizeOptionsEl.addClass('hidden');
             return;
         }
 
         this.sizeOptionsEl.removeClass('hidden');
 
-        const uniqueCategories = Array.from(new Set(this.queuedItems.map(item => item.category)));
+        const uniqueCategories = Array.from(new Set(embeddableItems.map(item => item.category)));
 
         if (uniqueCategories.length === 1) {
-            // All files share the same category -> show that category's exact presets
+            // All embeddable files share the same category -> show that category's exact presets
             const category = uniqueCategories[0];
             const presets = getSizePresets(category);
             const recommended = getRecommendedSize(category);
 
-            // Check if all queued items currently share the same preset id
-            const commonSizeId = this.queuedItems.every(i => i.selectedSize.id === this.queuedItems[0].selectedSize.id)
-                ? this.queuedItems[0].selectedSize.id
+            // Check if all embeddable queued items currently share the same preset id
+            const commonSizeId = embeddableItems.every(i => i.selectedSize.id === embeddableItems[0].selectedSize.id)
+                ? embeddableItems[0].selectedSize.id
                 : null;
 
             this.sizeOptionsEl.createEl('h4', {
-                text: this.queuedItems.length > 1 ? '📐 select embed size (applies to all)' : '📐 select embed size',
+                text: embeddableItems.length > 1 ? '📐 select embed size (applies to all)' : '📐 select embed size',
                 cls: 'size-section-title'
             });
 
@@ -418,7 +434,7 @@ export class UploadModal extends Modal {
 
                 option.addEventListener('click', () => {
                     if (this.isUploading) return;
-                    for (const item of this.queuedItems) {
+                    for (const item of embeddableItems) {
                         item.selectedSize = preset;
                     }
                     this.updateFileInfo();
@@ -450,7 +466,7 @@ export class UploadModal extends Modal {
 
                 option.addEventListener('click', () => {
                     if (this.isUploading) return;
-                    for (const item of this.queuedItems) {
+                    for (const item of embeddableItems) {
                         const catPresets = getSizePresets(item.category);
                         if (tier.id === 'recommended') {
                             item.selectedSize = getRecommendedSize(item.category);
@@ -471,9 +487,9 @@ export class UploadModal extends Modal {
     }
 
     private createTitleToggle(container: HTMLElement) {
-        const toggleSection = container.createDiv({ cls: 'drive-embedder-toggle-section' });
+        this.toggleSectionEl = container.createDiv({ cls: 'drive-embedder-toggle-section' });
 
-        new Setting(toggleSection)
+        new Setting(this.toggleSectionEl)
             .setName('Show filename')
             .setDesc('display filename above the embed')
             .addToggle(toggle => toggle
@@ -558,7 +574,8 @@ export class UploadModal extends Modal {
             { icon: '🎬', label: 'Video', types: 'MP4, WebM, MOV, AVI' },
             { icon: '🎵', label: 'Audio', types: 'MP3, WAV, OGG, M4A' },
             { icon: '📄', label: 'Document', types: 'PDF' },
-            { icon: '🖼️', label: 'Image', types: 'JPG, PNG, GIF, WebP, SVG' }
+            { icon: '🖼️', label: 'Image', types: 'JPG, PNG, GIF, WebP, SVG' },
+            { icon: '📎', label: 'Attachments', types: 'JSON, CSV, TXT, ZIP, Office & any other file (as Smart Chip)' }
         ];
 
         formats.forEach(format => {

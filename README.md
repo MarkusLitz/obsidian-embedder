@@ -3,11 +3,12 @@
 An Obsidian plugin (`0` runtime dependencies, Desktop & Android) for uploading private files to Google Drive, rendering authenticated media and PDF.js embeds locally, managing Drive attachments across your vault, and formatting Google Drive/Docs URLs as Smart Chips.
 
 - **Plugin ID:** `mlitz-drive-embedder`
-- **Version:** `2.0.0` (Obsidian `1.5.0+`)
+- **Version:** `2.1.0` (Obsidian `1.5.0+`)
 
 ## Features
 
 - **Strictly private Google Drive uploads:** Uploaded files stay private in your Google Drive account (`drive.file`); no public `anyone with link` permissions are set.
+- **Unrestricted file-type uploads:** Upload any file format — media and PDFs render inline, while arbitrary attachments (`.json`, `.csv`, `.txt`, `.zip`, Office documents, etc.) are inserted directly as Google Drive Smart Chip links.
 - **Multi-file binary resumable uploads:** Select or drag & drop one or multiple files at once with per-file and global size presets, batch progress tracking, partial-failure retry, and Google Drive Resumable Uploads (`uploadType=resumable`, no 5 MB multipart ceiling or Base64 encoding overhead).
 - **Authenticated local rendering (Desktop & Android):**
   - **Images** (`JPG`, `JPEG`, `PNG`, `GIF`, `WebP`, `SVG`): Hydrated via authenticated Drive API downloads into cached local `blob:` URLs.
@@ -76,6 +77,7 @@ Click the `hard-drive` ribbon icon (`Drive Embedder: manage files`) or run **`Dr
 | **Document** | `PDF` | Compact (`70% × 400px`), **Medium** (`100% × 500px`), Large (`100% × 650px`), Full screen (`100% × 800px`) |
 | **Audio** | `MP3`, `WAV`, `OGG`, `M4A` | **Slim** (`100% × 100px`), Standard (`100% × 120px`) |
 | **Image** | `JPG`, `JPEG`, `PNG`, `GIF`, `WebP`, `SVG` | Thumbnail (`200px`), Compact (`400px`), **Medium** (`600px`), Large (`100%`) |
+| **Attachment** | Any other file (`JSON`, `CSV`, `TXT`, `ZIP`, `DOCX`, `XLSX`, etc.) | **Smart chip** (`[filename](url)`) |
 
 *(Bold preset = default recommended size)*
 

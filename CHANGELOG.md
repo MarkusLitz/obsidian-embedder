@@ -4,6 +4,17 @@ All notable changes to **Drive Embedder** are documented in this file.
 
 ---
 
+## [2.1.0] — 2026-12-19
+
+### Added
+- **Unrestricted File-Type Uploads as Smart Chip Links (`src/types.ts`, `src/size-presets.ts`, `src/embed-generator.ts`, `src/upload-modal.ts`, `src/embed-scanner.ts`, `src/file-manager-view.ts`, `src/uploader.ts`, `styles.css`)**:
+  - Removed the file-type whitelist from the native file picker and drag-and-drop uploader so any file format (`.json`, `.csv`, `.txt`, `.yaml`, `.xml`, `.zip`, Office documents, etc.) can be uploaded to Google Drive.
+  - Non-media attachments map to the new `attachment` category and insert directly as clean Google Drive Smart Chip links (`[filename](https://drive.google.com/file/d/<id>/view)`).
+  - Updated `UploadModal` to show a `Smart chip` badge for attachment items and automatically hide irrelevant embed size grids and title toggles when only attachments are queued.
+  - Updated `DriveFileManagerView` to add an `Attachments` category filter and hide the `Size` preset dropdown for link-only / Smart Chip occurrences in the **Current note** tab.
+
+---
+
 ## [2.0.0] — 2026-11-13
 
 ### Changed

@@ -664,6 +664,13 @@ export class DriveFileManagerView extends ItemView {
                 });
             }
 
+            if (occ.isLinkOnly || occ.category === 'attachment') {
+                metaRow.createSpan({
+                    text: '🔗 Smart chip',
+                    cls: 'drive-badge'
+                });
+            }
+
             if (allOccsForFile.length > 1) {
                 metaRow.createSpan({
                     text: `🔗 ${allOccsForFile.length}× in vault`,
@@ -672,45 +679,47 @@ export class DriveFileManagerView extends ItemView {
                 });
             }
 
-            // Size Preset Selector Row
-            const sizeRow = card.createDiv({ cls: 'drive-card-size-row' });
-            sizeRow.createSpan({ text: '📐 Size:', cls: 'drive-card-size-label' });
+            // Size Preset Selector Row (only for resizable HTML media/PDF embeds)
+            if (!occ.isLinkOnly && occ.category !== 'attachment') {
+                const sizeRow = card.createDiv({ cls: 'drive-card-size-row' });
+                sizeRow.createSpan({ text: '📐 Size:', cls: 'drive-card-size-label' });
 
-            const sizeSelect = sizeRow.createEl('select', { cls: 'drive-manager-size-select' });
-            const presets = getSizePresets(occ.category);
+                const sizeSelect = sizeRow.createEl('select', { cls: 'drive-manager-size-select' });
+                const presets = getSizePresets(occ.category);
 
-            if (!occ.matchedSizeId) {
-                sizeSelect.createEl('option', {
-                    value: '',
-                    text: `Custom (${occ.currentWidth || 'auto'})`
-                });
-            }
-
-            for (const preset of presets) {
-                const opt = sizeSelect.createEl('option', {
-                    value: preset.id,
-                    text: `${preset.label} (${preset.width}${preset.height !== 'auto' ? ' × ' + preset.height : ''})`
-                });
-                if (preset.id === occ.matchedSizeId) {
-                    opt.selected = true;
+                if (!occ.matchedSizeId) {
+                    sizeSelect.createEl('option', {
+                        value: '',
+                        text: `Custom (${occ.currentWidth || 'auto'})`
+                    });
                 }
-            }
 
-            sizeSelect.addEventListener('change', () => {
-                const chosen = presets.find(p => p.id === sizeSelect.value);
-                if (!chosen) {
-                    return;
-                }
-                void (async () => {
-                    const ok = await resizeEmbedInNote(this.app, activeFile, occ, chosen);
-                    if (ok) {
-                        this.updateLiveDomEmbedSize(occ.fileId, chosen);
-                        new Notice(`📐 Updated "${displayName}" size to ${chosen.label}`);
-                        await this.refreshActiveNoteScan();
-                        this.render();
+                for (const preset of presets) {
+                    const opt = sizeSelect.createEl('option', {
+                        value: preset.id,
+                        text: `${preset.label} (${preset.width}${preset.height !== 'auto' ? ' × ' + preset.height : ''})`
+                    });
+                    if (preset.id === occ.matchedSizeId) {
+                        opt.selected = true;
                     }
-                })();
-            });
+                }
+
+                sizeSelect.addEventListener('change', () => {
+                    const chosen = presets.find(p => p.id === sizeSelect.value);
+                    if (!chosen) {
+                        return;
+                    }
+                    void (async () => {
+                        const ok = await resizeEmbedInNote(this.app, activeFile, occ, chosen);
+                        if (ok) {
+                            this.updateLiveDomEmbedSize(occ.fileId, chosen);
+                            new Notice(`📐 Updated "${displayName}" size to ${chosen.label}`);
+                            await this.refreshActiveNoteScan();
+                            this.render();
+                        }
+                    })();
+                });
+            }
 
             // Actions Row
             const actionsRow = card.createDiv({ cls: 'drive-card-actions' });
@@ -801,7 +810,8 @@ export class DriveFileManagerView extends ItemView {
             { id: 'image', label: '🖼️ Images' },
             { id: 'video', label: '🎬 Videos' },
             { id: 'audio', label: '🎵 Audio' },
-            { id: 'document', label: '📄 Documents (PDF)' }
+            { id: 'document', label: '📄 Documents (PDF)' },
+            { id: 'attachment', label: '📎 Attachments (JSON, ZIP, etc.)' }
         ];
         for (const c of categories) {
             const opt = catSelect.createEl('option', { value: c.id, text: c.label });

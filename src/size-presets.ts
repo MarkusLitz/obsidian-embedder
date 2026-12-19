@@ -133,6 +133,17 @@ export const SIZE_PRESETS: Record<ContentCategory, SizeOption[]> = {
             width: '100%',
             height: '120px'
         }
+    ],
+    attachment: [
+        {
+            id: 'chip',
+            label: 'Smart chip',
+            icon: '🔗',
+            description: 'inline Google Drive smart chip link',
+            width: 'auto',
+            height: 'auto',
+            recommended: true
+        }
     ]
 };
 
@@ -164,23 +175,73 @@ export const SUPPORTED_FILE_TYPES: SupportedFileType[] = [
     { extension: '.svg', mimeType: 'image/svg+xml', category: 'image', icon: '🖼️', label: 'SVG image' }
 ];
 
+const KNOWN_ATTACHMENT_TYPES: Record<string, { mimeType: string; label: string }> = {
+    '.json': { mimeType: 'application/json', label: 'JSON file' },
+    '.csv': { mimeType: 'text/csv', label: 'CSV file' },
+    '.tsv': { mimeType: 'text/tab-separated-values', label: 'TSV file' },
+    '.txt': { mimeType: 'text/plain', label: 'Text file' },
+    '.log': { mimeType: 'text/plain', label: 'Log file' },
+    '.md': { mimeType: 'text/markdown', label: 'Markdown file' },
+    '.yaml': { mimeType: 'application/yaml', label: 'YAML file' },
+    '.yml': { mimeType: 'application/yaml', label: 'YAML file' },
+    '.xml': { mimeType: 'application/xml', label: 'XML file' },
+    '.html': { mimeType: 'text/html', label: 'HTML file' },
+    '.zip': { mimeType: 'application/zip', label: 'ZIP archive' },
+    '.tar': { mimeType: 'application/x-tar', label: 'TAR archive' },
+    '.gz': { mimeType: 'application/gzip', label: 'GZIP archive' },
+    '.tgz': { mimeType: 'application/gzip', label: 'TGZ archive' },
+    '.7z': { mimeType: 'application/x-7z-compressed', label: '7-Zip archive' },
+    '.rar': { mimeType: 'application/vnd.rar', label: 'RAR archive' },
+    '.doc': { mimeType: 'application/msword', label: 'Word document' },
+    '.docx': { mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', label: 'Word document' },
+    '.xls': { mimeType: 'application/vnd.ms-excel', label: 'Excel spreadsheet' },
+    '.xlsx': { mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', label: 'Excel spreadsheet' },
+    '.ppt': { mimeType: 'application/vnd.ms-powerpoint', label: 'PowerPoint presentation' },
+    '.pptx': { mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', label: 'PowerPoint presentation' }
+};
+
 /**
- * Get file type info from filename or MIME type
+ * Get file type info from filename or MIME type.
+ * Inline-embeddable media/PDF types map to video/audio/image/document;
+ * all other files map to 'attachment' (embedded as a Google Smart Chip link).
  */
-export function getFileTypeInfo(fileName: string, mimeType?: string): SupportedFileType | null {
+export function getFileTypeInfo(fileName: string, mimeType?: string): SupportedFileType {
     const dotIndex = fileName.lastIndexOf('.');
-    if (dotIndex !== -1) {
-        const ext = fileName.toLowerCase().substring(dotIndex);
+    const ext = dotIndex !== -1 ? fileName.toLowerCase().substring(dotIndex) : '';
+
+    if (ext) {
         const byExt = SUPPORTED_FILE_TYPES.find(ft => ft.extension === ext);
         if (byExt) {
             return byExt;
         }
     }
-    if (mimeType) {
-        const normalizedMime = mimeType.toLowerCase().split(';')[0].trim();
-        return SUPPORTED_FILE_TYPES.find(ft => ft.mimeType === normalizedMime) || null;
+
+    const normalizedMime = mimeType ? mimeType.toLowerCase().split(';')[0].trim() : '';
+    if (normalizedMime) {
+        const byMime = SUPPORTED_FILE_TYPES.find(ft => ft.mimeType === normalizedMime);
+        if (byMime) {
+            return byMime;
+        }
     }
-    return null;
+
+    if (ext && KNOWN_ATTACHMENT_TYPES[ext]) {
+        const known = KNOWN_ATTACHMENT_TYPES[ext];
+        return {
+            extension: ext,
+            mimeType: normalizedMime || known.mimeType,
+            category: 'attachment',
+            icon: '📎',
+            label: known.label
+        };
+    }
+
+    return {
+        extension: ext,
+        mimeType: normalizedMime || 'application/octet-stream',
+        category: 'attachment',
+        icon: '📎',
+        label: ext.length > 1 ? `${ext.slice(1).toUpperCase()} file` : 'File attachment'
+    };
 }
 
 /**
@@ -207,29 +268,23 @@ export function getSizeById(category: ContentCategory, sizeId: string): SizeOpti
 }
 
 /**
- * Check if file is supported
+ * Check if file is supported (all file types are supported; non-media files embed as Smart Chips)
  */
-export function isFileSupported(fileName: string, mimeType?: string): boolean {
-    return getFileTypeInfo(fileName, mimeType) !== null;
+export function isFileSupported(_fileName: string, _mimeType?: string): boolean {
+    return true;
 }
 
 /**
- * Get supported extensions as string for file input
+ * Get supported extensions as string for file input (empty = allow all file types)
  */
 export function getSupportedExtensions(): string {
-    return SUPPORTED_EXTENSIONS.join(',');
+    return '';
 }
 
 /**
- * Supported extensions and MIME types array for file input accept attribute (includes MIME wildcards for Android picker)
+ * Supported extensions array (empty so native file pickers allow selecting any file type)
  */
-export const SUPPORTED_EXTENSIONS: string[] = [
-    ...SUPPORTED_FILE_TYPES.map(ft => ft.extension),
-    'image/*',
-    'video/*',
-    'audio/*',
-    'application/pdf'
-];
+export const SUPPORTED_EXTENSIONS: string[] = [];
 
 /**
  * Get category icon
@@ -239,7 +294,8 @@ export function getCategoryIcon(category: ContentCategory): string {
         video: '🎬',
         audio: '🎵',
         document: '📄',
-        image: '🖼️'
+        image: '🖼️',
+        attachment: '📎'
     };
     return icons[category];
 }
@@ -252,7 +308,8 @@ export function getCategoryLabel(category: ContentCategory): string {
         video: 'Video',
         audio: 'Audio',
         document: 'Document',
-        image: 'Image'
+        image: 'Image',
+        attachment: 'Attachment'
     };
     return labels[category];
 }

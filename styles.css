@@ -222,6 +222,23 @@
     max-width: 155px;
 }
 
+.drive-queue-chip-badge {
+    font-size: 0.8em;
+    padding: 2px 8px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    border-radius: 12px;
+    background: var(--background-primary);
+    color: var(--text-muted);
+    border: 1px solid var(--background-modifier-border);
+    white-space: nowrap;
+}
+
+.drive-embedder-toggle-section.hidden {
+    display: none;
+}
+
 .drive-queue-remove-btn {
     width: 24px;
     height: 24px;

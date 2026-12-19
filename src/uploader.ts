@@ -293,9 +293,10 @@ export class GoogleDriveUploader {
             let accessToken = await this.ensureValidToken();
 
             // Resolve a valid MIME type (fallback if OS/mobile picker omits file.type)
+            const fileInfoMeta = getFileTypeInfo(file.name, file.type);
             const resolvedMimeType = (
                 file.type ||
-                getFileTypeInfo(file.name)?.mimeType ||
+                fileInfoMeta.mimeType ||
                 'application/octet-stream'
             ).split(';')[0].trim() || 'application/octet-stream';
 
@@ -431,8 +432,8 @@ export class GoogleDriveUploader {
                 throw new Error('Google Drive upload completed without returning a file ID.');
             }
 
-            // Pre-cache local Blob URL so private embed renders immediately without re-downloading
-            if (totalBytes <= this.MAX_PRECACHE_BYTES) {
+            // Pre-cache local Blob URL for inline-rendered media/PDF embeds (skip for link-only attachments)
+            if (fileInfoMeta.category !== 'attachment' && totalBytes <= this.MAX_PRECACHE_BYTES) {
                 try {
                     const normalizedMime = resolvedMimeType.toLowerCase();
                     const localBlob = fullBufferForCache

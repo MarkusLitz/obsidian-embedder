@@ -115,7 +115,7 @@ export function scanNoteContent(
             category = 'image';
         } else {
             const typeInfo = getFileTypeInfo(fileName);
-            if (typeInfo) {
+            if (typeInfo && typeInfo.category !== 'attachment') {
                 category = typeInfo.category;
             } else if (/allowfullscreen/i.test(divHtml)) {
                 category = 'video';
@@ -202,7 +202,7 @@ export function scanNoteContent(
             continue;
         }
 
-        const rawName = (linkMatch[1] || linkMatch[3] || '').replace(/^(?:📁|📄|📊|📽️|🖼️|🎬|🎵|🗃️)\s*/u, '');
+        const rawName = (linkMatch[1] || linkMatch[3] || '').replace(/^(?:📁|📄|📊|📽️|🖼️|🎬|🎵|🗃️|📎)\s*/u, '');
         const rawUrl = linkMatch[2] || linkMatch[4] || '';
         const fileId = extractDriveIdFromText(rawUrl);
         if (!fileId) {
@@ -211,7 +211,7 @@ export function scanNoteContent(
 
         const fileName = unescapeMarkdownTitle(rawName) || fileId;
         const typeInfo = getFileTypeInfo(fileName);
-        const category: ContentCategory = typeInfo ? typeInfo.category : 'document';
+        const category: ContentCategory = typeInfo.category;
         const lineStart = countLinesBefore(content, matchStart);
 
         occurrences.push({
@@ -224,7 +224,8 @@ export function scanNoteContent(
             charStart: matchStart,
             charEnd: matchEnd,
             category,
-            showTitle: Boolean(linkMatch[1])
+            showTitle: Boolean(linkMatch[1]),
+            isLinkOnly: true
         });
     }
 

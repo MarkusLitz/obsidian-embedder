@@ -1187,6 +1187,9 @@ class DriveEmbedderSettingTab extends PluginSettingTab {
         const imageLi = formatsList.createEl('li');
         imageLi.createEl('strong', { text: 'Image: ' });
         imageLi.appendText('JPG, PNG, GIF, WebP, SVG');
+        const attachLi = formatsList.createEl('li');
+        attachLi.createEl('strong', { text: 'Attachments: ' });
+        attachLi.appendText('JSON, CSV, TXT, ZIP, Office & any other file (inserted as Smart Chip link)');
 
         // Size guide
         const sizeDetails = helpDiv.createEl('details');

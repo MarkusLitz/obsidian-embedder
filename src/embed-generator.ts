@@ -15,6 +15,15 @@ export class EmbedGenerator {
             .replace(/>/g, '&gt;');
     }
 
+    private sanitizeSmartChipTitle(rawName: string): string {
+        return rawName
+            .replace(/[\r\n\t]+/g, ' ')
+            .replace(/\[/g, '(')
+            .replace(/\]/g, ')')
+            .replace(/\s{2,}/g, ' ')
+            .trim();
+    }
+
     /**
      * Generate embed code for a file uploaded to Google Drive
      */
@@ -25,21 +34,22 @@ export class EmbedGenerator {
     ): string {
         const fileInfo = getFileTypeInfo(fileName, uploadResult.mimeType);
         const { size, showTitle } = options;
-        const safeMarkdownName = fileName.replace(/[[\]]/g, '\\$&');
         const viewUrl = uploadResult.webViewLink || `https://drive.google.com/file/d/${uploadResult.fileId}/view`;
 
+        // Non-media attachments embed directly as clean Google Drive Smart Chip links
+        if (fileInfo.category === 'attachment') {
+            const chipTitle = this.sanitizeSmartChipTitle(fileName) || uploadResult.fileId;
+            return `[${chipTitle}](${viewUrl})`;
+        }
+
+        const safeMarkdownName = fileName.replace(/[[\]]/g, '\\$&');
         let embedCode = '';
 
-        // Always include a clickable Markdown link to the Google Drive file
+        // Always include a clickable Markdown link to the Google Drive file above media embeds
         if (showTitle) {
             embedCode += `**[📁 ${safeMarkdownName}](${viewUrl})**\n\n`;
         } else {
             embedCode += `[📁 ${safeMarkdownName}](${viewUrl})\n\n`;
-        }
-
-        // Generate embed based on category
-        if (!fileInfo) {
-            return embedCode.trimEnd();
         }
 
         switch (fileInfo.category) {

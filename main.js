@@ -624,6 +624,17 @@ var SIZE_PRESETS = {
       width: "100%",
       height: "120px"
     }
+  ],
+  attachment: [
+    {
+      id: "chip",
+      label: "Smart chip",
+      icon: "\u{1F517}",
+      description: "inline Google Drive smart chip link",
+      width: "auto",
+      height: "auto",
+      recommended: true
+    }
   ]
 };
 var SUPPORTED_FILE_TYPES = [
@@ -647,20 +658,63 @@ var SUPPORTED_FILE_TYPES = [
   { extension: ".webp", mimeType: "image/webp", category: "image", icon: "\u{1F5BC}\uFE0F", label: "WebP image" },
   { extension: ".svg", mimeType: "image/svg+xml", category: "image", icon: "\u{1F5BC}\uFE0F", label: "SVG image" }
 ];
+var KNOWN_ATTACHMENT_TYPES = {
+  ".json": { mimeType: "application/json", label: "JSON file" },
+  ".csv": { mimeType: "text/csv", label: "CSV file" },
+  ".tsv": { mimeType: "text/tab-separated-values", label: "TSV file" },
+  ".txt": { mimeType: "text/plain", label: "Text file" },
+  ".log": { mimeType: "text/plain", label: "Log file" },
+  ".md": { mimeType: "text/markdown", label: "Markdown file" },
+  ".yaml": { mimeType: "application/yaml", label: "YAML file" },
+  ".yml": { mimeType: "application/yaml", label: "YAML file" },
+  ".xml": { mimeType: "application/xml", label: "XML file" },
+  ".html": { mimeType: "text/html", label: "HTML file" },
+  ".zip": { mimeType: "application/zip", label: "ZIP archive" },
+  ".tar": { mimeType: "application/x-tar", label: "TAR archive" },
+  ".gz": { mimeType: "application/gzip", label: "GZIP archive" },
+  ".tgz": { mimeType: "application/gzip", label: "TGZ archive" },
+  ".7z": { mimeType: "application/x-7z-compressed", label: "7-Zip archive" },
+  ".rar": { mimeType: "application/vnd.rar", label: "RAR archive" },
+  ".doc": { mimeType: "application/msword", label: "Word document" },
+  ".docx": { mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", label: "Word document" },
+  ".xls": { mimeType: "application/vnd.ms-excel", label: "Excel spreadsheet" },
+  ".xlsx": { mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", label: "Excel spreadsheet" },
+  ".ppt": { mimeType: "application/vnd.ms-powerpoint", label: "PowerPoint presentation" },
+  ".pptx": { mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", label: "PowerPoint presentation" }
+};
 function getFileTypeInfo(fileName, mimeType) {
   const dotIndex = fileName.lastIndexOf(".");
-  if (dotIndex !== -1) {
-    const ext = fileName.toLowerCase().substring(dotIndex);
+  const ext = dotIndex !== -1 ? fileName.toLowerCase().substring(dotIndex) : "";
+  if (ext) {
     const byExt = SUPPORTED_FILE_TYPES.find((ft) => ft.extension === ext);
     if (byExt) {
       return byExt;
     }
   }
-  if (mimeType) {
-    const normalizedMime = mimeType.toLowerCase().split(";")[0].trim();
-    return SUPPORTED_FILE_TYPES.find((ft) => ft.mimeType === normalizedMime) || null;
+  const normalizedMime = mimeType ? mimeType.toLowerCase().split(";")[0].trim() : "";
+  if (normalizedMime) {
+    const byMime = SUPPORTED_FILE_TYPES.find((ft) => ft.mimeType === normalizedMime);
+    if (byMime) {
+      return byMime;
+    }
   }
-  return null;
+  if (ext && KNOWN_ATTACHMENT_TYPES[ext]) {
+    const known = KNOWN_ATTACHMENT_TYPES[ext];
+    return {
+      extension: ext,
+      mimeType: normalizedMime || known.mimeType,
+      category: "attachment",
+      icon: "\u{1F4CE}",
+      label: known.label
+    };
+  }
+  return {
+    extension: ext,
+    mimeType: normalizedMime || "application/octet-stream",
+    category: "attachment",
+    icon: "\u{1F4CE}",
+    label: ext.length > 1 ? `${ext.slice(1).toUpperCase()} file` : "File attachment"
+  };
 }
 function getSizePresets(category) {
   return SIZE_PRESETS[category] || SIZE_PRESETS.document;
@@ -669,19 +723,14 @@ function getRecommendedSize(category) {
   const presets = getSizePresets(category);
   return presets.find((p) => p.recommended) || presets[0];
 }
-var SUPPORTED_EXTENSIONS = [
-  ...SUPPORTED_FILE_TYPES.map((ft) => ft.extension),
-  "image/*",
-  "video/*",
-  "audio/*",
-  "application/pdf"
-];
+var SUPPORTED_EXTENSIONS = [];
 function getCategoryIcon(category) {
   const icons = {
     video: "\u{1F3AC}",
     audio: "\u{1F3B5}",
     document: "\u{1F4C4}",
-    image: "\u{1F5BC}\uFE0F"
+    image: "\u{1F5BC}\uFE0F",
+    attachment: "\u{1F4CE}"
   };
   return icons[category];
 }
@@ -907,7 +956,6 @@ var GoogleDriveUploader = class {
    * Upload a file to Google Drive via binary resumable upload (no 5 MB multipart limit or Base64 overhead)
    */
   async uploadFile(file, folderPath, onProgress) {
-    var _a;
     try {
       onProgress == null ? void 0 : onProgress({
         stage: "preparing",
@@ -915,7 +963,8 @@ var GoogleDriveUploader = class {
         progress: 10
       });
       let accessToken = await this.ensureValidToken();
-      const resolvedMimeType = (file.type || ((_a = getFileTypeInfo(file.name)) == null ? void 0 : _a.mimeType) || "application/octet-stream").split(";")[0].trim() || "application/octet-stream";
+      const fileInfoMeta = getFileTypeInfo(file.name, file.type);
+      const resolvedMimeType = (file.type || fileInfoMeta.mimeType || "application/octet-stream").split(";")[0].trim() || "application/octet-stream";
       const folderId = await this.ensureFolder(folderPath);
       onProgress == null ? void 0 : onProgress({
         stage: "uploading",
@@ -1018,7 +1067,7 @@ var GoogleDriveUploader = class {
       if (!fileId) {
         throw new Error("Google Drive upload completed without returning a file ID.");
       }
-      if (totalBytes <= this.MAX_PRECACHE_BYTES) {
+      if (fileInfoMeta.category !== "attachment" && totalBytes <= this.MAX_PRECACHE_BYTES) {
         try {
           const normalizedMime = resolvedMimeType.toLowerCase();
           const localBlob = fullBufferForCache ? new Blob([fullBufferForCache], { type: normalizedMime }) : new Blob([file], { type: normalizedMime });
@@ -1356,6 +1405,7 @@ var UploadModal = class extends import_obsidian3.Modal {
     this.fileInputEl = null;
     this.fileInfoEl = null;
     this.sizeOptionsEl = null;
+    this.toggleSectionEl = null;
     this.progressEl = null;
     this.reconnectBtn = null;
     this.uploadBtn = null;
@@ -1402,7 +1452,9 @@ var UploadModal = class extends import_obsidian3.Modal {
       cls: "drive-embedder-file-input"
     });
     this.fileInputEl.multiple = true;
-    this.fileInputEl.accept = SUPPORTED_EXTENSIONS.join(",");
+    if (SUPPORTED_EXTENSIONS.length > 0) {
+      this.fileInputEl.accept = SUPPORTED_EXTENSIONS.join(",");
+    }
     this.fileInputEl.addEventListener("change", (e) => this.handleFileSelect(e));
     const dropZone = section.createDiv({ cls: "drive-embedder-dropzone" });
     const dropzoneContent = dropZone.createDiv({ cls: "dropzone-content" });
@@ -1448,10 +1500,6 @@ var UploadModal = class extends import_obsidian3.Modal {
     let addedCount = 0;
     for (const file of files) {
       const fileInfo = getFileTypeInfo(file.name, file.type);
-      if (!fileInfo) {
-        new import_obsidian3.Notice(`unsupported file type: ${file.name}`);
-        continue;
-      }
       const fileKey = `${file.name}::${file.size}::${file.lastModified}`;
       if (this.queuedItems.some((item) => item.id === fileKey)) {
         continue;
@@ -1559,28 +1607,35 @@ var UploadModal = class extends import_obsidian3.Modal {
       titleGroup.createSpan({ text: item.icon, cls: "file-icon" });
       titleGroup.createSpan({ text: item.file.name, cls: "file-name" });
       const actionsGroup = fileHeader.createDiv({ cls: "drive-queue-actions-group" });
-      const presets = getSizePresets(item.category);
-      const sizeSelect = actionsGroup.createEl("select", {
-        cls: "drive-queue-size-select",
-        attr: { "aria-label": `Embed size for ${item.file.name}` }
-      });
-      sizeSelect.disabled = this.isUploading;
-      for (const preset of presets) {
-        const opt = sizeSelect.createEl("option", {
-          value: preset.id,
-          text: `${preset.icon} ${preset.label} (${preset.width})`
+      if (item.category === "attachment") {
+        actionsGroup.createSpan({
+          cls: "drive-queue-chip-badge",
+          text: "\u{1F517} Smart chip"
         });
-        if (preset.id === item.selectedSize.id) {
-          opt.selected = true;
+      } else {
+        const presets = getSizePresets(item.category);
+        const sizeSelect = actionsGroup.createEl("select", {
+          cls: "drive-queue-size-select",
+          attr: { "aria-label": `Embed size for ${item.file.name}` }
+        });
+        sizeSelect.disabled = this.isUploading;
+        for (const preset of presets) {
+          const opt = sizeSelect.createEl("option", {
+            value: preset.id,
+            text: `${preset.icon} ${preset.label} (${preset.width})`
+          });
+          if (preset.id === item.selectedSize.id) {
+            opt.selected = true;
+          }
         }
+        sizeSelect.addEventListener("change", () => {
+          const chosen = presets.find((p) => p.id === sizeSelect.value);
+          if (chosen) {
+            item.selectedSize = chosen;
+            this.updateSizeOptions();
+          }
+        });
       }
-      sizeSelect.addEventListener("change", () => {
-        const chosen = presets.find((p) => p.id === sizeSelect.value);
-        if (chosen) {
-          item.selectedSize = chosen;
-          this.updateSizeOptions();
-        }
-      });
       if (item.status === "uploading") {
         actionsGroup.createSpan({ cls: "drive-queue-status", text: "\u23F3" });
       } else if (item.status === "done") {
@@ -1613,19 +1668,27 @@ var UploadModal = class extends import_obsidian3.Modal {
     if (!this.sizeOptionsEl)
       return;
     this.sizeOptionsEl.empty();
-    if (this.queuedItems.length === 0) {
+    const embeddableItems = this.queuedItems.filter((item) => item.category !== "attachment");
+    if (this.toggleSectionEl) {
+      if (this.queuedItems.length > 0 && embeddableItems.length === 0) {
+        this.toggleSectionEl.addClass("hidden");
+      } else {
+        this.toggleSectionEl.removeClass("hidden");
+      }
+    }
+    if (embeddableItems.length === 0) {
       this.sizeOptionsEl.addClass("hidden");
       return;
     }
     this.sizeOptionsEl.removeClass("hidden");
-    const uniqueCategories = Array.from(new Set(this.queuedItems.map((item) => item.category)));
+    const uniqueCategories = Array.from(new Set(embeddableItems.map((item) => item.category)));
     if (uniqueCategories.length === 1) {
       const category = uniqueCategories[0];
       const presets = getSizePresets(category);
       const recommended = getRecommendedSize(category);
-      const commonSizeId = this.queuedItems.every((i) => i.selectedSize.id === this.queuedItems[0].selectedSize.id) ? this.queuedItems[0].selectedSize.id : null;
+      const commonSizeId = embeddableItems.every((i) => i.selectedSize.id === embeddableItems[0].selectedSize.id) ? embeddableItems[0].selectedSize.id : null;
       this.sizeOptionsEl.createEl("h4", {
-        text: this.queuedItems.length > 1 ? "\u{1F4D0} select embed size (applies to all)" : "\u{1F4D0} select embed size",
+        text: embeddableItems.length > 1 ? "\u{1F4D0} select embed size (applies to all)" : "\u{1F4D0} select embed size",
         cls: "size-section-title"
       });
       const optionsGrid = this.sizeOptionsEl.createDiv({ cls: "size-options-grid" });
@@ -1642,7 +1705,7 @@ var UploadModal = class extends import_obsidian3.Modal {
         option.addEventListener("click", () => {
           if (this.isUploading)
             return;
-          for (const item of this.queuedItems) {
+          for (const item of embeddableItems) {
             item.selectedSize = preset;
           }
           this.updateFileInfo();
@@ -1671,7 +1734,7 @@ var UploadModal = class extends import_obsidian3.Modal {
         option.addEventListener("click", () => {
           if (this.isUploading)
             return;
-          for (const item of this.queuedItems) {
+          for (const item of embeddableItems) {
             const catPresets = getSizePresets(item.category);
             if (tier.id === "recommended") {
               item.selectedSize = getRecommendedSize(item.category);
@@ -1691,8 +1754,8 @@ var UploadModal = class extends import_obsidian3.Modal {
     }
   }
   createTitleToggle(container) {
-    const toggleSection = container.createDiv({ cls: "drive-embedder-toggle-section" });
-    new import_obsidian3.Setting(toggleSection).setName("Show filename").setDesc("display filename above the embed").addToggle(
+    this.toggleSectionEl = container.createDiv({ cls: "drive-embedder-toggle-section" });
+    new import_obsidian3.Setting(this.toggleSectionEl).setName("Show filename").setDesc("display filename above the embed").addToggle(
       (toggle) => toggle.setValue(this.showTitle).onChange((value) => {
         this.showTitle = value;
       })
@@ -1764,7 +1827,8 @@ var UploadModal = class extends import_obsidian3.Modal {
       { icon: "\u{1F3AC}", label: "Video", types: "MP4, WebM, MOV, AVI" },
       { icon: "\u{1F3B5}", label: "Audio", types: "MP3, WAV, OGG, M4A" },
       { icon: "\u{1F4C4}", label: "Document", types: "PDF" },
-      { icon: "\u{1F5BC}\uFE0F", label: "Image", types: "JPG, PNG, GIF, WebP, SVG" }
+      { icon: "\u{1F5BC}\uFE0F", label: "Image", types: "JPG, PNG, GIF, WebP, SVG" },
+      { icon: "\u{1F4CE}", label: "Attachments", types: "JSON, CSV, TXT, ZIP, Office & any other file (as Smart Chip)" }
     ];
     formats.forEach((format) => {
       const group = formatsGrid.createDiv({ cls: "format-group" });
@@ -1911,14 +1975,21 @@ var EmbedGenerator = class {
   escapeHtmlAttr(value) {
     return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
+  sanitizeSmartChipTitle(rawName) {
+    return rawName.replace(/[\r\n\t]+/g, " ").replace(/\[/g, "(").replace(/\]/g, ")").replace(/\s{2,}/g, " ").trim();
+  }
   /**
    * Generate embed code for a file uploaded to Google Drive
    */
   generateEmbed(fileName, uploadResult, options) {
     const fileInfo = getFileTypeInfo(fileName, uploadResult.mimeType);
     const { size, showTitle } = options;
-    const safeMarkdownName = fileName.replace(/[[\]]/g, "\\$&");
     const viewUrl = uploadResult.webViewLink || `https://drive.google.com/file/d/${uploadResult.fileId}/view`;
+    if (fileInfo.category === "attachment") {
+      const chipTitle = this.sanitizeSmartChipTitle(fileName) || uploadResult.fileId;
+      return `[${chipTitle}](${viewUrl})`;
+    }
+    const safeMarkdownName = fileName.replace(/[[\]]/g, "\\$&");
     let embedCode = "";
     if (showTitle) {
       embedCode += `**[\u{1F4C1} ${safeMarkdownName}](${viewUrl})**
@@ -1928,9 +1999,6 @@ var EmbedGenerator = class {
       embedCode += `[\u{1F4C1} ${safeMarkdownName}](${viewUrl})
 
 `;
-    }
-    if (!fileInfo) {
-      return embedCode.trimEnd();
     }
     switch (fileInfo.category) {
       case "video":
@@ -2121,7 +2189,7 @@ function scanNoteContent(content, notePath, noteName) {
       category = "image";
     } else {
       const typeInfo = getFileTypeInfo(fileName);
-      if (typeInfo) {
+      if (typeInfo && typeInfo.category !== "attachment") {
         category = typeInfo.category;
       } else if (/allowfullscreen/i.test(divHtml)) {
         category = "video";
@@ -2190,7 +2258,7 @@ function scanNoteContent(content, notePath, noteName) {
     if (alreadyCovered) {
       continue;
     }
-    const rawName = (linkMatch[1] || linkMatch[3] || "").replace(/^(?:📁|📄|📊|📽️|🖼️|🎬|🎵|🗃️)\s*/u, "");
+    const rawName = (linkMatch[1] || linkMatch[3] || "").replace(/^(?:📁|📄|📊|📽️|🖼️|🎬|🎵|🗃️|📎)\s*/u, "");
     const rawUrl = linkMatch[2] || linkMatch[4] || "";
     const fileId = extractDriveIdFromText(rawUrl);
     if (!fileId) {
@@ -2198,7 +2266,7 @@ function scanNoteContent(content, notePath, noteName) {
     }
     const fileName = unescapeMarkdownTitle(rawName) || fileId;
     const typeInfo = getFileTypeInfo(fileName);
-    const category = typeInfo ? typeInfo.category : "document";
+    const category = typeInfo.category;
     const lineStart = countLinesBefore(content, matchStart);
     occurrences.push({
       fileId,
@@ -2210,7 +2278,8 @@ function scanNoteContent(content, notePath, noteName) {
       charStart: matchStart,
       charEnd: matchEnd,
       category,
-      showTitle: Boolean(linkMatch[1])
+      showTitle: Boolean(linkMatch[1]),
+      isLinkOnly: true
     });
   }
   occurrences.sort((a, b) => a.charStart - b.charStart);
@@ -2818,6 +2887,12 @@ var DriveFileManagerView = class extends import_obsidian4.ItemView {
           cls: "drive-badge warning-badge"
         });
       }
+      if (occ.isLinkOnly || occ.category === "attachment") {
+        metaRow.createSpan({
+          text: "\u{1F517} Smart chip",
+          cls: "drive-badge"
+        });
+      }
       if (allOccsForFile.length > 1) {
         metaRow.createSpan({
           text: `\u{1F517} ${allOccsForFile.length}\xD7 in vault`,
@@ -2825,40 +2900,42 @@ var DriveFileManagerView = class extends import_obsidian4.ItemView {
           attr: { title: `Used in: ${Array.from(new Set(allOccsForFile.map((o) => o.noteName))).join(", ")}` }
         });
       }
-      const sizeRow = card.createDiv({ cls: "drive-card-size-row" });
-      sizeRow.createSpan({ text: "\u{1F4D0} Size:", cls: "drive-card-size-label" });
-      const sizeSelect = sizeRow.createEl("select", { cls: "drive-manager-size-select" });
-      const presets = getSizePresets(occ.category);
-      if (!occ.matchedSizeId) {
-        sizeSelect.createEl("option", {
-          value: "",
-          text: `Custom (${occ.currentWidth || "auto"})`
-        });
-      }
-      for (const preset of presets) {
-        const opt = sizeSelect.createEl("option", {
-          value: preset.id,
-          text: `${preset.label} (${preset.width}${preset.height !== "auto" ? " \xD7 " + preset.height : ""})`
-        });
-        if (preset.id === occ.matchedSizeId) {
-          opt.selected = true;
+      if (!occ.isLinkOnly && occ.category !== "attachment") {
+        const sizeRow = card.createDiv({ cls: "drive-card-size-row" });
+        sizeRow.createSpan({ text: "\u{1F4D0} Size:", cls: "drive-card-size-label" });
+        const sizeSelect = sizeRow.createEl("select", { cls: "drive-manager-size-select" });
+        const presets = getSizePresets(occ.category);
+        if (!occ.matchedSizeId) {
+          sizeSelect.createEl("option", {
+            value: "",
+            text: `Custom (${occ.currentWidth || "auto"})`
+          });
         }
-      }
-      sizeSelect.addEventListener("change", () => {
-        const chosen = presets.find((p) => p.id === sizeSelect.value);
-        if (!chosen) {
-          return;
-        }
-        void (async () => {
-          const ok = await resizeEmbedInNote(this.app, activeFile, occ, chosen);
-          if (ok) {
-            this.updateLiveDomEmbedSize(occ.fileId, chosen);
-            new import_obsidian4.Notice(`\u{1F4D0} Updated "${displayName}" size to ${chosen.label}`);
-            await this.refreshActiveNoteScan();
-            this.render();
+        for (const preset of presets) {
+          const opt = sizeSelect.createEl("option", {
+            value: preset.id,
+            text: `${preset.label} (${preset.width}${preset.height !== "auto" ? " \xD7 " + preset.height : ""})`
+          });
+          if (preset.id === occ.matchedSizeId) {
+            opt.selected = true;
           }
-        })();
-      });
+        }
+        sizeSelect.addEventListener("change", () => {
+          const chosen = presets.find((p) => p.id === sizeSelect.value);
+          if (!chosen) {
+            return;
+          }
+          void (async () => {
+            const ok = await resizeEmbedInNote(this.app, activeFile, occ, chosen);
+            if (ok) {
+              this.updateLiveDomEmbedSize(occ.fileId, chosen);
+              new import_obsidian4.Notice(`\u{1F4D0} Updated "${displayName}" size to ${chosen.label}`);
+              await this.refreshActiveNoteScan();
+              this.render();
+            }
+          })();
+        });
+      }
       const actionsRow = card.createDiv({ cls: "drive-card-actions" });
       const jumpBtn = actionsRow.createEl("button", {
         text: "\u{1F4CD} Jump",
@@ -2933,7 +3010,8 @@ var DriveFileManagerView = class extends import_obsidian4.ItemView {
       { id: "image", label: "\u{1F5BC}\uFE0F Images" },
       { id: "video", label: "\u{1F3AC} Videos" },
       { id: "audio", label: "\u{1F3B5} Audio" },
-      { id: "document", label: "\u{1F4C4} Documents (PDF)" }
+      { id: "document", label: "\u{1F4C4} Documents (PDF)" },
+      { id: "attachment", label: "\u{1F4CE} Attachments (JSON, ZIP, etc.)" }
     ];
     for (const c of categories) {
       const opt = catSelect.createEl("option", { value: c.id, text: c.label });
@@ -4597,6 +4675,9 @@ var DriveEmbedderSettingTab = class extends import_obsidian6.PluginSettingTab {
     const imageLi = formatsList.createEl("li");
     imageLi.createEl("strong", { text: "Image: " });
     imageLi.appendText("JPG, PNG, GIF, WebP, SVG");
+    const attachLi = formatsList.createEl("li");
+    attachLi.createEl("strong", { text: "Attachments: " });
+    attachLi.appendText("JSON, CSV, TXT, ZIP, Office & any other file (inserted as Smart Chip link)");
     const sizeDetails = helpDiv.createEl("details");
     const sizeSummary = sizeDetails.createEl("summary");
     sizeSummary.createEl("strong", { text: "\u{1F4D0} embed size guide" });

@@ -3,7 +3,7 @@
  */
 
 // Content categories for size presets
-export type ContentCategory = 'video' | 'document' | 'image' | 'audio';
+export type ContentCategory = 'video' | 'document' | 'image' | 'audio' | 'attachment';
 
 // Supported file types
 export interface SupportedFileType {
@@ -116,5 +116,6 @@ export interface NoteEmbedOccurrence {
     currentHeight?: string;
     matchedSizeId?: string;
     showTitle: boolean;
+    isLinkOnly?: boolean;
 }
 
